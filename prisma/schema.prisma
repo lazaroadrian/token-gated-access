@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  walletAddress String   @unique @map("wallet_address")
+  nonce         String   @default(uuid())
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  memberships Membership[]
+  sessions    Session[]
+
+  @@map("users")
+}
+
+model Membership {
+  id           String         @id @default(uuid())
+  userId       String         @map("user_id")
+  tokenId      Int            @map("token_id")
+  tier         MembershipTier
+  network      Network
+  contractAddr String         @map("contract_addr")
+  isActive     Boolean        @default(true) @map("is_active")
+  expiresAt    DateTime       @map("expires_at")
+  mintedAt     DateTime       @map("minted_at")
+  revokedAt    DateTime?      @map("revoked_at")
+  txHash       String?        @map("tx_hash")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenId, contractAddr, network])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model ProtectedContent {
+  id           String         @id @default(uuid())
+  title        String
+  description  String?
+  contentUrl   String         @map("content_url")
+  requiredTier MembershipTier @map("required_tier")
+  isPublished  Boolean        @default(true) @map("is_published")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@map("protected_contents")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("sessions")
+}
+
+model TransferEvent {
+  id           String   @id @default(uuid())
+  tokenId      Int      @map("token_id")
+  contractAddr String   @map("contract_addr")
+  fromAddress  String   @map("from_address")
+  toAddress    String   @map("to_address")
+  txHash       String   @map("tx_hash")
+  blockNumber  Int      @map("block_number")
+  network      Network
+  processedAt  DateTime @default(now()) @map("processed_at")
+
+  @@index([tokenId, contractAddr])
+  @@map("transfer_events")
+}
+
+enum MembershipTier {
+  BASIC
+  PREMIUM
+  VIP
+}
+
+enum Network {
+  ETHEREUM
+  POLYGON
+}
